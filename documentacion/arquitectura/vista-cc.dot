@@ -8,6 +8,7 @@ digraph cc {
   admin [shape=none, margin=0, label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="5" style="rounded" bgcolor="#E3F0FF"><tr><td><font point-size="10">&lt;&lt; Desktop App &gt;&gt;</font></td></tr><tr><td><b>Kanasta Admin</b><br/><font point-size="9">Python (PyQt5)</font></td></tr><tr><td><table border="0" cellspacing="5"><tr><td port="rest" border="1" bgcolor="white"><font point-size="9">rest</font></td><td port="graphql" border="1" bgcolor="white"><font point-size="9">graphql</font></td><td port="imagenes" border="1" bgcolor="white"><font point-size="9">imagenes</font></td></tr></table></td></tr></table>>];
   gateway [shape=none, margin=0, label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="5" style="rounded" bgcolor="#FCE4EC"><tr><td><table border="0" cellspacing="5"><tr><td port="api_rest" border="1" bgcolor="white"><font point-size="9">api-rest</font></td><td port="api_graphql" border="1" bgcolor="white"><font point-size="9">api-graphql</font></td><td port="api_imagenes" border="1" bgcolor="white"><font point-size="9">api-imagenes</font></td></tr></table></td></tr><tr><td><font point-size="10">&lt;&lt; API Gateway &gt;&gt;</font></td></tr><tr><td><b>API Gateway</b><br/><font point-size="9">Go</font></td></tr><tr><td><table border="0" cellspacing="5"><tr><td port="catalogo" border="1" bgcolor="white"><font point-size="9">catalogo</font></td><td port="pedidos" border="1" bgcolor="white"><font point-size="9">pedidos</font></td><td port="cuentas" border="1" bgcolor="white"><font point-size="9">cuentas</font></td><td port="correo" border="1" bgcolor="white"><font point-size="9">correo</font></td><td port="imagenes" border="1" bgcolor="white"><font point-size="9">imagenes</font></td></tr></table></td></tr></table>>];
   catalog [shape=none, margin=0, label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="5" style="rounded" bgcolor="#E8F5E9"><tr><td><table border="0" cellspacing="5"><tr><td port="api_rest" border="1" bgcolor="white"><font point-size="9">api-rest</font></td><td port="api_interna" border="1" bgcolor="white"><font point-size="9">api-interna</font></td></tr></table></td></tr><tr><td><font point-size="10">&lt;&lt; Service &gt;&gt;</font></td></tr><tr><td><b>Catalog Service</b><br/><font point-size="9">Python (FastAPI)</font></td></tr><tr><td><table border="0" cellspacing="5"><tr><td port="bd" border="1" bgcolor="white"><font point-size="9">bd</font></td></tr></table></td></tr></table>>];
+  lb [shape=none, margin=0, label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="5" style="rounded" bgcolor="#FCE4EC"><tr><td><table border="0" cellspacing="5"><tr><td port="entrada" border="1" bgcolor="white"><font point-size="9">entrada</font></td></tr></table></td></tr><tr><td><font point-size="10">&lt;&lt; Load Balancer &gt;&gt;</font></td></tr><tr><td><b>Catalog Load Balancer</b><br/><font point-size="9">Nginx (least_conn, 3 replicas)</font></td></tr><tr><td><table border="0" cellspacing="5"><tr><td port="salida" border="1" bgcolor="white"><font point-size="9">salida</font></td></tr></table></td></tr></table>>];
   orders [shape=none, margin=0, label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="5" style="rounded" bgcolor="#E8F5E9"><tr><td><table border="0" cellspacing="5"><tr><td port="api_graphql" border="1" bgcolor="white"><font point-size="9">api-graphql</font></td></tr></table></td></tr><tr><td><font point-size="10">&lt;&lt; Service &gt;&gt;</font></td></tr><tr><td><b>Orders Service</b><br/><font point-size="9">JavaScript (Node.js, GraphQL)</font></td></tr><tr><td><table border="0" cellspacing="5"><tr><td port="cliente_catalogo" border="1" bgcolor="white"><font point-size="9">cliente-catalogo</font></td><td port="eventos" border="1" bgcolor="white"><font point-size="9">eventos</font></td><td port="bd" border="1" bgcolor="white"><font point-size="9">bd</font></td></tr></table></td></tr></table>>];
   accounts [shape=none, margin=0, label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="5" style="rounded" bgcolor="#E8F5E9"><tr><td><table border="0" cellspacing="5"><tr><td port="api_rest" border="1" bgcolor="white"><font point-size="9">api-rest</font></td></tr></table></td></tr><tr><td><font point-size="10">&lt;&lt; Service &gt;&gt;</font></td></tr><tr><td><b>Accounts Service</b><br/><font point-size="9">Java (Spring Boot)</font></td></tr><tr><td><table border="0" cellspacing="5"><tr><td port="eventos" border="1" bgcolor="white"><font point-size="9">eventos</font></td><td port="bd" border="1" bgcolor="white"><font point-size="9">bd</font></td></tr></table></td></tr></table>>];
   images [shape=none, margin=0, label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="5" style="rounded" bgcolor="#E8F5E9"><tr><td><table border="0" cellspacing="5"><tr><td port="api_imagenes" border="1" bgcolor="white"><font point-size="9">api-imagenes</font></td></tr></table></td></tr><tr><td><font point-size="10">&lt;&lt; Service &gt;&gt;</font></td></tr><tr><td><b>Image Provider</b><br/><font point-size="9">JavaScript (Node.js)</font></td></tr></table>>];
@@ -34,8 +35,11 @@ digraph cc {
   admin:graphql:s -> j3 [arrowhead=icurve, arrowsize=1.3];
   admin:imagenes:s -> j4 [arrowhead=icurve, arrowsize=1.3];
   j5 [shape=point, width=0.03, label=""];
-  j5 -> catalog:api_rest:n [dir=back, arrowtail=odot, arrowsize=1.1, label=<<font point-size="9" color="#1565C0"> &lt;&lt;REST&gt;&gt;</font>>];
+  j5 -> lb:entrada:n [dir=back, arrowtail=odot, arrowsize=1.1, label=<<font point-size="9" color="#1565C0"> &lt;&lt;REST&gt;&gt;</font>>];
   gateway:catalogo:s -> j5 [arrowhead=icurve, arrowsize=1.3];
+  j5b [shape=point, width=0.03, label=""];
+  j5b -> catalog:api_rest:n [dir=back, arrowtail=odot, arrowsize=1.1, label=<<font point-size="9" color="#1565C0"> &lt;&lt;REST&gt;&gt;</font>>];
+  lb:salida:s -> j5b [arrowhead=icurve, arrowsize=1.3];
   j6 [shape=point, width=0.03, label=""];
   j6 -> orders:api_graphql:n [dir=back, arrowtail=odot, arrowsize=1.1, label=<<font point-size="9" color="#1565C0"> &lt;&lt;GraphQL&gt;&gt;</font>>];
   gateway:pedidos:s -> j6 [arrowhead=icurve, arrowsize=1.3];
@@ -49,9 +53,12 @@ digraph cc {
   j9 -> images:api_imagenes:n [dir=back, arrowtail=odot, arrowsize=1.1, label=<<font point-size="9" color="#1565C0"> &lt;&lt;HTTP&gt;&gt;</font>>];
   gateway:imagenes:s -> j9 [arrowhead=icurve, arrowsize=1.3];
   j10 [shape=point, width=0.03, label=""];
-  j10 -> catalog:api_interna:n [dir=back, arrowtail=odot, arrowsize=1.1, label=<<font point-size="9" color="#1565C0"> &lt;&lt;REST&gt;&gt;</font>>];
+  j10 -> lb:entrada:n [dir=back, arrowtail=odot, arrowsize=1.1, label=<<font point-size="9" color="#1565C0"> &lt;&lt;REST&gt;&gt;</font>>];
   orders:cliente_catalogo:s -> j10 [arrowhead=icurve, arrowsize=1.3];
   notifications:cliente_catalogo:s -> j10 [arrowhead=icurve, arrowsize=1.3];
+  j10b [shape=point, width=0.03, label=""];
+  j10b -> catalog:api_interna:n [dir=back, arrowtail=odot, arrowsize=1.1, label=<<font point-size="9" color="#1565C0"> &lt;&lt;REST&gt;&gt;</font>>];
+  lb:salida:s -> j10b [arrowhead=icurve, arrowsize=1.3];
   j11 [shape=point, width=0.03, label=""];
   j11 -> broker:publicar:n [dir=back, arrowtail=odot, arrowsize=1.1, label=<<font point-size="9" color="#1565C0"> &lt;&lt;AMQP&gt;&gt;</font>>];
   orders:eventos:s -> j11 [arrowhead=icurve, arrowsize=1.3];
@@ -76,6 +83,7 @@ digraph cc {
   notifications:bd:s -> j17 [arrowhead=icurve, arrowsize=1.3];
   {rank=same; web; admin}
   {rank=same; orders; accounts; images; notifications}
+  {rank=same; lb}
   {rank=same; catalog; broker; resend}
   {rank=same; catalogdb; accountsdb; ordersdb; notificationsdb}
   browser -> web [style=invis]; web -> gateway [style=invis];
