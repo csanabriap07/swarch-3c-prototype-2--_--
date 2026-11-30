@@ -20,6 +20,8 @@ target/
 
 # ---------- Lab 4: certificates and private keys (never commit) ----------
 certs/
+codigo/cert-service/out/
+*.crt
 *.key
 *.pem
 *.csr

@@ -9,9 +9,10 @@ digraph deployment {
     adminbrowser [shape=box, style="rounded,filled", fillcolor="#F5F5F5", label="<<execution environment>>\nNavegador web (noVNC)"];
     adminnative [shape=box, style="rounded,filled,dashed", fillcolor="#F5F5F5", label="<<execution environment>>\nPython 3 + PyQt5\n(opción sin contenedor)"]; }
   subgraph cluster_server { label=<<b>&lt;&lt;device&gt;&gt; Servidor de la tienda  ·  &lt;&lt;execution environment&gt;&gt; Docker Engine + Docker Compose</b>>; style="rounded"; color="#1f8a5b"; penwidth=2;
-    subgraph cluster_front { label=<<b>&lt;&lt;network&gt;&gt; frontend</b>>; style="rounded,filled"; fillcolor="#F4F9FF"; color="#90CAF9";
-    web [shape=none, margin=0, label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="4" style="rounded" bgcolor="#E3F0FF"><tr><td><font point-size="9">&lt;&lt;container&gt;&gt;</font></td></tr><tr><td><b>web</b></td></tr><tr><td><font point-size="9">imagen: kanasta-web (Node.js 20)</font></td></tr><tr><td><font point-size="9">puerto 8080 → 8080</font></td></tr></table>>];
+    subgraph cluster_front { label=<<b>&lt;&lt;network&gt;&gt; frontend (borde TLS)</b>>; style="rounded,filled"; fillcolor="#F4F9FF"; color="#90CAF9";
+    web [shape=none, margin=0, label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="4" style="rounded" bgcolor="#E3F0FF"><tr><td><font point-size="9">&lt;&lt;container&gt;&gt;</font></td></tr><tr><td><b>web</b></td></tr><tr><td><font point-size="9">imagen: kanasta-web (Node.js 20)</font></td></tr><tr><td><font point-size="9">puerto 8080 → 8080 (redirige a 8443) · 8443 → 8443 (HTTPS)</font></td></tr></table>>];
     admin [shape=none, margin=0, label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="4" style="rounded" bgcolor="#E3F0FF"><tr><td><font point-size="9">&lt;&lt;container&gt;&gt;</font></td></tr><tr><td><b>admin-desktop</b></td></tr><tr><td><font point-size="9">imagen: kanasta-admin-desktop (Debian + PyQt5 + noVNC)</font></td></tr><tr><td><font point-size="9">puerto 6080 → 6080</font></td></tr></table>>];
+    cert [shape=none, margin=0, label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="4" style="rounded" bgcolor="#FFFDE7"><tr><td><font point-size="9">&lt;&lt;container one-shot&gt;&gt;</font></td></tr><tr><td><b>cert-service</b></td></tr><tr><td><font point-size="9">CA local + server.crt</font></td></tr><tr><td><font point-size="9">volumen ./cert-service/out</font></td></tr></table>>];
     }
     subgraph cluster_back { label=<<b>&lt;&lt;network&gt;&gt; backend</b>>; style="rounded,filled"; fillcolor="#F6FBF6"; color="#A5D6A7";
     catalog [shape=none, margin=0, label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="4" style="rounded" bgcolor="#E8F5E9"><tr><td><font point-size="9">&lt;&lt;container&gt;&gt;</font></td></tr><tr><td><b>catalog-service</b></td></tr><tr><td><font point-size="9">imagen: kanasta-catalog-service (Python 3.12)</font></td></tr><tr><td><font point-size="9">puerto 8001 (interno)</font></td></tr></table>>];
@@ -30,14 +31,15 @@ digraph deployment {
     v_notifications [shape=cylinder, style=filled, fillcolor="#ECEFF1", fontsize=9, label="<<volume>>\nnotifications-data"];
     v_images [shape=cylinder, style=filled, fillcolor="#ECEFF1", fontsize=9, label="<<volume>>\nimages-data"];
     }
-    gateway [shape=none, margin=0, label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="4" style="rounded" bgcolor="#FCE4EC"><tr><td><font point-size="9">&lt;&lt;container&gt;&gt;</font></td></tr><tr><td><b>api-gateway</b></td></tr><tr><td><font point-size="9">imagen: kanasta-api-gateway (Go)</font></td></tr><tr><td><font point-size="9">puerto 8000 → 8000</font></td></tr><tr><td><font point-size="9"><i>conectado a las redes frontend y backend</i></font></td></tr></table>>];
+    gateway [shape=none, margin=0, label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="4" style="rounded" bgcolor="#FCE4EC"><tr><td><font point-size="9">&lt;&lt;container&gt;&gt;</font></td></tr><tr><td><b>api-gateway</b></td></tr><tr><td><font point-size="9">imagen: kanasta-api-gateway (Go)</font></td></tr><tr><td><font point-size="9">puerto 9443 → 8443 (HTTPS)</font></td></tr><tr><td><font point-size="9"><i>conectado a las redes frontend y backend</i></font></td></tr></table>>];
   }
   subgraph cluster_internet { label=<<b>Internet</b>>; style="rounded,dashed"; color="#90A4AE";
     resend [shape=box3d, style=filled, fillcolor="#F5F5F5", label="<<external system>>\nResend\napi.resend.com"]; }
-  browser -> web [label=" HTTP :8080\n red local o Internet"];
+  browser -> web [label=" HTTPS :8443\n (HTTP :8080 redirige)", color="#1f8a5b", penwidth=1.8];
   adminbrowser -> admin [label=" HTTP / WebSocket :6080"];
-  adminnative -> gateway [label=" HTTP :8000", style=dashed];
-  web -> gateway [label=" HTTP"]; admin -> gateway [label=" HTTP"];
+  adminnative -> gateway [label=" HTTPS :9443", style=dashed, color="#1f8a5b"];
+  web -> gateway [label=" HTTPS", color="#1f8a5b"]; admin -> gateway [label=" HTTPS", color="#1f8a5b"];
+  cert -> web [label=" certificados", style=dotted, arrowhead=none]; cert -> gateway [label=" certificados", style=dotted, arrowhead=none];
   gateway -> catalog; gateway -> orders; gateway -> accounts; gateway -> notifications; gateway -> images;
   orders -> catalog [label=" HTTP", constraint=false]; notifications -> catalog [label=" HTTP", constraint=false, style=dashed];
   orders -> broker [label=" AMQP"]; accounts -> broker [label=" AMQP"]; notifications -> broker [label=" AMQP"];

@@ -3,7 +3,12 @@ import os
 
 import requests
 
-DEFAULT_URL = os.getenv("KANASTA_API", "http://localhost:8000")
+DEFAULT_URL = os.getenv("KANASTA_API", "https://localhost:8443")
+
+# Lab 4 (Secure Channel): the desktop app validates the gateway certificate
+# against the local Kanasta CA instead of disabling verification.
+CA_BUNDLE = os.getenv("KANASTA_CA", "/certs/ca.crt")
+VERIFY = CA_BUNDLE if os.path.exists(CA_BUNDLE) else True
 
 ORDER_FIELDS = (
     "id customerName email phone address notes total estimated status createdAt "
@@ -29,7 +34,9 @@ class Gateway:
     def _request(self, method, path, extra_headers=None, **kwargs):
         headers = {**self._headers(), **(extra_headers or {})}
         try:
-            response = requests.request(method, self.url + path, headers=headers, timeout=15, **kwargs)
+            response = requests.request(
+                method, self.url + path, headers=headers, timeout=15, verify=VERIFY, **kwargs
+            )
         except requests.RequestException:
             raise ApiError(f"No hay conexión con el servidor ({self.url})")
         try:
@@ -135,7 +142,7 @@ class Gateway:
 
     def image(self, name):
         try:
-            return requests.get(f"{self.url}/images/{name}", timeout=10).content
+            return requests.get(f"{self.url}/images/{name}", timeout=10, verify=VERIFY).content
         except requests.RequestException:
             return b""
 

@@ -7,7 +7,8 @@ WORKDIR /app
 COPY main.py start.sh ./
 COPY app ./app
 COPY assets ./assets
-ENV KANASTA_API=http://api-gateway:8000 \
+ENV KANASTA_API=https://api-gateway:8443 \
+    KANASTA_CA=/certs/ca.crt \
     KANASTA_FULLSCREEN=1 \
     DISPLAY=:0 \
     QT_X11_NO_MITSHM=1
