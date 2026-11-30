@@ -1,6 +1,6 @@
 param(
   [int]$Requests = 20,
-  [string]$Url = "http://localhost:8000/api/catalog/products"
+  [string]$Url = "https://localhost:9443/api/catalog/products"
 )
 
 $ErrorActionPreference = "Stop"
@@ -15,11 +15,11 @@ try {
 
   Write-Host "==> $Requests peticiones con una replica caida"
   $codes = 1..$Requests | ForEach-Object {
-    (curl.exe -s -o NUL -w "%{http_code}" $Url)
+    (curl.exe --noproxy "*" --ssl-no-revoke -s -o NUL -w "%{http_code}" --cacert (Join-Path $Repo "codigo/cert-service/out/ca.crt") $Url)
   }
   $bad = @($codes | Where-Object { $_ -ne "200" })
   $served = 1..$Requests | ForEach-Object {
-    curl.exe -s -D - -o NUL $Url | Select-String "X-Catalog-Upstream" |
+    curl.exe --noproxy "*" --ssl-no-revoke -s -D - -o NUL --cacert (Join-Path $Repo "codigo/cert-service/out/ca.crt") $Url | Select-String "X-Catalog-Upstream" |
       ForEach-Object { $_.Line.Trim() }
   }
 
