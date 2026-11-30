@@ -1,0 +1,39 @@
+# ---------- OS / editors ----------
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# ---------- Python ----------
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# ---------- Node ----------
+node_modules/
+npm-debug.log*
+
+# ---------- Java ----------
+target/
+*.class
+
+# ---------- Lab 4: certificates and private keys (never commit) ----------
+certs/
+*.key
+*.pem
+*.csr
+*.srl
+*.p12
+*.pfx
+
+# ---------- Lab 5: JMeter and raw results ----------
+tools/
+results/
+report-*/
+*.jtl
+*.log
+
+# ---------- Accidental documentation caches ----------
+documentacion/_/
+documentacion/?/
