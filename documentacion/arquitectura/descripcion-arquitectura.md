@@ -85,7 +85,7 @@ Este documento describe las cuatro estructuras arquitectónicas de Kanasta: **co
 | Computador del administrador | Dispositivo | Usa Kanasta Admin desde el navegador (noVNC, puerto **6080**) o instalada con Python, conectada al API Gateway en el puerto **8000**. Puede ser el mismo servidor. |
 | Red `frontend` | Red de Docker | Une a los dos front-ends con el API Gateway. |
 | Red `backend` | Red de Docker | Une al API Gateway con los servicios, el broker y las bases de datos. |
-| 13 contenedores | Contenedor | Uno por componente: `web`, `admin-desktop`, `api-gateway`, `catalog-service`, `orders-service`, `accounts-service`, `notifications-service`, `image-provider`, `message-broker`, `catalog-db`, `accounts-db`, `orders-db`, `notifications-db`. |
+| 13 contenedores (15 con el balanceador) | Contenedor | Uno por componente: `web`, `admin-desktop`, `api-gateway`, `catalog-service`, `orders-service`, `accounts-service`, `notifications-service`, `image-provider`, `message-broker`, `catalog-db`, `accounts-db`, `orders-db`, `notifications-db`. La variante del Laboratorio 5 reemplaza `catalog-service` por `catalog-service-1/2/3` y añade `catalog-lb`. |
 | 5 volúmenes | Volumen de Docker | `catalog-data`, `accounts-data`, `orders-data`, `notifications-data` e `images-data`. Guardan los datos aunque los contenedores se apaguen o se actualicen. |
 | Resend | Sistema externo | Servicio en Internet que entrega los correos (HTTPS, puerto 443). |
 
@@ -107,6 +107,7 @@ Los servicios y las bases de datos **no publican puertos**: solo se alcanzan den
 - **Segmentación de red**: dos redes; el API Gateway es el único puente entre ellas.
 - **Datos en volúmenes** (*externalized state*): los contenedores no guardan estado propio; todo el estado está en volúmenes con nombre.
 - **Despliegue local (on-premise)**: cada tienda tiene su propia copia completa, sin depender de una nube; solo el envío de correos sale a Internet.
+- **Balanceo de carga (Laboratorio 5)**: el catálogo corre como tres réplicas sin estado detrás de un Nginx con `least_conn`; el balanceador reintenta en otra réplica si una falla (`max_fails`/`fail_timeout`).
 
 ---
 

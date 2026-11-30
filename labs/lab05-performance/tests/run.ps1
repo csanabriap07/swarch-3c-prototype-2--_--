@@ -5,6 +5,8 @@ param(
   [int]$Ramp = 30,
   [int]$Duration = 120,
   [int]$Runs = 1,
+  [string]$PlanFile = "kanasta-api.jmx",
+  [string]$OutDir = "api",
   [switch]$SkipWarmup
 )
 
@@ -15,8 +17,8 @@ if (-not (Test-Path $Jmeter)) { throw "JMeter no encontrado en $Jmeter. Define J
 
 $Tests = $PSScriptRoot
 $LabRoot = Split-Path -Parent $Tests
-$Plan = Join-Path $Tests "kanasta.jmx"
-$Evidence = Join-Path $LabRoot "evidence\$Phase"
+$Plan = Join-Path $Tests $PlanFile
+$Evidence = Join-Path $LabRoot "evidence\$OutDir\$Phase"
 New-Item -ItemType Directory -Force -Path $Evidence | Out-Null
 
 function Run-Level([string]$Name, [int]$Threads, [int]$RampSeconds, [int]$Seconds) {

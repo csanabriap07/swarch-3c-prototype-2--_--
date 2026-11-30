@@ -39,7 +39,7 @@ services:
   api-gateway:
     build: ./api-gateway
     environment:
-      CATALOG_URL: http://catalog-service:8001
+      CATALOG_URL: http://catalog-lb:8001
       ORDERS_URL: http://orders-service:8002
       IMAGES_URL: http://image-provider:8003
       ACCOUNTS_URL: http://accounts-service:8004
@@ -47,7 +47,12 @@ services:
     ports:
       - "8000:8000"
     networks: [frontend, backend]
-    depends_on: [catalog-service, orders-service, image-provider, accounts-service, notifications-service]
+    depends_on:
+      - catalog-lb
+      - orders-service
+      - image-provider
+      - accounts-service
+      - notifications-service
 
   message-broker:
     image: rabbitmq:3-management
@@ -60,7 +65,9 @@ services:
       retries: 12
 
   # ---------- logic ----------
-  catalog-service:
+  # Three identical, stateless Catalog Service replicas (Lab 5: Load Balancer).
+  # They share the same catalog-db; only reads are scaled by the balancer.
+  catalog-service-1: &catalog-service
     build: ./catalog-service
     environment:
       DATABASE_URL: postgresql://kanasta:kanasta@catalog-db:5432/catalog
@@ -68,13 +75,43 @@ services:
     depends_on:
       catalog-db:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+  catalog-service-2:
+    <<: *catalog-service
+  catalog-service-3:
+    <<: *catalog-service
+
+  # Layer 7 load balancer: least_conn across the three replicas.
+  catalog-lb:
+    image: nginx:1.27-alpine
+    volumes:
+      - ./catalog-lb/nginx.conf:/etc/nginx/nginx.conf:ro
+    networks: [backend]
+    depends_on:
+      catalog-service-1:
+        condition: service_healthy
+      catalog-service-2:
+        condition: service_healthy
+      catalog-service-3:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8001/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
 
   orders-service:
     build: ./orders-service
     environment:
       MONGO_URL: mongodb://orders-db:27017
       MONGO_DB: orders
-      CATALOG_URL: http://catalog-service:8001/api/catalog
+      CATALOG_URL: http://catalog-lb:8001/api/catalog
       RABBITMQ_URL: amqp://guest:guest@message-broker:5672
     networks: [backend]
     depends_on:
@@ -82,7 +119,7 @@ services:
         condition: service_healthy
       message-broker:
         condition: service_healthy
-      catalog-service:
+      catalog-lb:
         condition: service_started
 
   accounts-service:
@@ -105,13 +142,15 @@ services:
       MONGO_URL: mongodb://notifications-db:27017
       MONGO_DB: notifications
       RABBITMQ_URL: amqp://guest:guest@message-broker:5672/
-      CATALOG_URL: http://catalog-service:8001
+      CATALOG_URL: http://catalog-lb:8001
     networks: [backend]
     depends_on:
       notifications-db:
         condition: service_healthy
       message-broker:
         condition: service_healthy
+      catalog-lb:
+        condition: service_started
 
   image-provider:
     build: ./image-provider
@@ -124,6 +163,9 @@ services:
   # ---------- data ----------
   catalog-db:
     image: postgres:16-alpine
+    # Lab 5: three replicas need more than the default 100 connections.
+    # Applied to BOTH phases so the before/after comparison stays fair.
+    command: ["postgres", "-c", "max_connections=200"]
     environment:
       POSTGRES_USER: kanasta
       POSTGRES_PASSWORD: kanasta

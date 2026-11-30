@@ -67,12 +67,12 @@ Notación: `<<tipo>>`, nombre y puertos con nombre en cada componente; en cada c
 | C2 | REST | Kanasta Web, Kanasta Admin → API Gateway |
 | C3 | GraphQL | Kanasta Web, Kanasta Admin → API Gateway |
 | C4 | HTTP | Kanasta Web, Kanasta Admin → API Gateway (imágenes) |
-| C5 | REST | API Gateway → Catalog Service |
+| C5 | REST | API Gateway → Catalog Load Balancer (→ Catalog Service ×3) |
 | C6 | GraphQL | API Gateway → Orders Service |
 | C7 | REST | API Gateway → Accounts Service |
 | C8 | REST | API Gateway → Notifications Service |
 | C9 | HTTP | API Gateway → Image Provider |
-| C10 | REST | Orders Service, Notifications Service → Catalog Service |
+| C10 | REST | Orders Service, Notifications Service → Catalog Load Balancer |
 | C11 | AMQP | Orders Service, Accounts Service → Message Broker (publicar) |
 | C12 | AMQP | Notifications Service → Message Broker (suscribir) |
 | C13 | REST (HTTPS) | Notifications Service → Resend |
@@ -106,6 +106,10 @@ Notación: `<<tipo>>`, nombre y puertos con nombre en cada componente; en cada c
 - **Segmentación de red** con el API Gateway como único puente.
 - **Estado en volúmenes con nombre**; los contenedores no guardan datos propios.
 - **Instalación local (on-premise)**: cada tienda tiene su propia copia del sistema.
+
+#### Variante del Laboratorio 5: Load Balancer
+
+Sobre la configuración base, el **Catalog Service** se despliega como **tres réplicas sin estado** (`catalog-service-1/2/3`) detrás de un **balanceador Nginx** (`catalog-lb`, `least_conn`). El API Gateway, Orders y Notifications apuntan al balanceador, no a una réplica concreta. Con el patrón el sistema pasa de 13 a **15 contenedores**. Detalle, mediciones y análisis en [`labs/lab05-performance/README.md`](labs/lab05-performance/README.md).
 
 ### 3. Estructura de capas
 

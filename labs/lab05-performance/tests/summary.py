@@ -25,7 +25,7 @@ from collections import defaultdict
 from pathlib import Path
 
 LAB = Path(__file__).resolve().parent.parent
-EVIDENCE = LAB / "evidence"
+EVIDENCE = LAB / "evidence" / "api"
 CHARTS = EVIDENCE / "charts"
 
 
@@ -141,7 +141,7 @@ def line_chart(path: Path, title: str, y_label: str, points: dict[str, dict[int,
 
 def main() -> None:
     rows: dict[tuple[str, int], list[dict]] = defaultdict(list)
-    for jtl in sorted(EVIDENCE.glob("*.jtl")):
+    for jtl in sorted(EVIDENCE.rglob("*.jtl")):
         phase, users = level_from_name(jtl.stem)
         if users is None:
             continue
@@ -159,7 +159,7 @@ def main() -> None:
 
     EVIDENCE.mkdir(parents=True, exist_ok=True)
     CHARTS.mkdir(parents=True, exist_ok=True)
-    fields = ["phase", "users", "runs", "samples", "avg_ms", "p50_ms", "p90_ms", "p95_ms", "p99_ms", "throughput_rps", "error_pct", "duration_s"]
+    fields = ["phase", "users", "runs", "samples", "errors", "avg_ms", "p50_ms", "p90_ms", "p95_ms", "p99_ms", "throughput_rps", "error_pct", "duration_s"]
     with (EVIDENCE / "summary.csv").open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=fields)
         writer.writeheader()
@@ -175,6 +175,28 @@ def main() -> None:
             f"| {row['phase']} | {row['users']} | {row['runs']} | {row['samples']:.0f} | "
             f"{row['avg_ms']:.1f} | {row['p95_ms']:.1f} | {row['throughput_rps']:.1f} | {row['error_pct']:.2f} |"
         )
+
+    by_user: dict[int, dict[str, dict]] = defaultdict(dict)
+    for row in summary:
+        by_user[row["users"]][row["phase"]] = row
+    comparable = [u for u, phases in sorted(by_user.items()) if {"before", "after"} <= set(phases)]
+    if comparable:
+        lines += [
+            "",
+            "## Comparacion after vs before",
+            "",
+            "| Usuarios | p95 antes (ms) | p95 despues (ms) | Delta p95 | Throughput antes | Throughput despues | Delta throughput | Error antes | Error despues |",
+            "|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+        ]
+        for users in comparable:
+            before, after = by_user[users]["before"], by_user[users]["after"]
+            d_p95 = (after["p95_ms"] - before["p95_ms"]) / before["p95_ms"] * 100 if before["p95_ms"] else 0.0
+            d_tp = (after["throughput_rps"] - before["throughput_rps"]) / before["throughput_rps"] * 100 if before["throughput_rps"] else 0.0
+            lines.append(
+                f"| {users} | {before['p95_ms']:.1f} | {after['p95_ms']:.1f} | {d_p95:+.1f}% | "
+                f"{before['throughput_rps']:.1f} | {after['throughput_rps']:.1f} | {d_tp:+.1f}% | "
+                f"{before['error_pct']:.2f}% | {after['error_pct']:.2f}% |"
+            )
     (EVIDENCE / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     latency = defaultdict(dict)
