@@ -97,7 +97,7 @@ Notación: `<<tipo>>`, nombre y puertos con nombre en cada componente; en cada c
 
 - **Servidor de la tienda:** un computador con Docker que ejecuta los 13 contenedores (uno por componente) y 5 volúmenes con los datos.
 - **Redes de Docker:** `frontend` (Kanasta Web, Kanasta Admin y API Gateway) y `backend` (API Gateway, servicios, broker y bases de datos). El API Gateway es el único contenedor conectado a las dos.
-- **Puertos publicados:** 8080 (tienda web), 6080 (Kanasta Admin en el navegador), 8000 (API Gateway) y 15672 (consola de RabbitMQ). Los servicios y las bases no publican puertos.
+- **Puertos publicados:** 8080 (redirección a HTTPS), 8443 (tienda web HTTPS), 6080 (Kanasta Admin en el navegador), 9443 (API Gateway HTTPS) y 15672 (consola de RabbitMQ). Los servicios y las bases no publican puertos.
 - **Dispositivos externos:** el celular o computador del cliente (navegador), el computador del administrador (navegador o Python con PyQt5) y el servicio de correo Resend en Internet (HTTPS).
 
 #### Patrones de despliegue
@@ -164,9 +164,9 @@ El sistema **Kanasta** se divide en cinco **subsistemas** (uno por capa); cada s
    docker compose up --build
    ```
 
-   Esperar hasta ver en la terminal `Kanasta Web listening on port 8080` y `Started AccountsApplication`. Las bases de datos se llenan solas con la tienda de ejemplo, 61 productos, 3 cuentas y 3 pedidos.
+   Esperar hasta ver en la terminal `Kanasta Web listening on https://localhost:8443` y `Started AccountsApplication`. Las bases de datos se llenan solas con la tienda de ejemplo, 61 productos, 3 cuentas y 3 pedidos.
 
-3. Abrir la **tienda de los clientes**: **http://localhost:8080**
+3. Abrir la **tienda de los clientes**: **https://localhost:8443** (el puerto 8080 redirige a HTTPS)
 
 4. Abrir **Kanasta Admin** (la aplicación de escritorio, dentro del navegador): **http://localhost:6080/vnc.html?autoconnect=true&resize=scale**
 
@@ -200,15 +200,15 @@ pip install -r requirements.txt
 python main.py
 ```
 
-En la ventana de ingreso, el campo **Servidor** debe apuntar al API Gateway: `http://localhost:8000` si es el mismo computador, o `http://<IP-del-servidor>:8000` desde otro computador de la tienda.
+En la ventana de ingreso, el campo **Servidor** debe apuntar al API Gateway: `https://localhost:9443` si es el mismo computador, o `https://<IP-del-servidor>:9443` desde otro computador de la tienda.
 
 ### Direcciones útiles
 
 | Dirección | Qué muestra |
 |---|---|
-| http://localhost:8080 | Kanasta Web (tienda de los clientes) |
+| https://localhost:8443 | Kanasta Web (tienda de los clientes, HTTPS) |
 | http://localhost:6080/vnc.html?autoconnect=true&resize=scale | Kanasta Admin (aplicación de escritorio) |
-| http://localhost:8000/api/catalog/products | API Gateway: productos en JSON |
+| https://localhost:9443/api/catalog/products | API Gateway: productos en JSON (HTTPS) |
 | http://localhost:15672 | Consola de RabbitMQ (usuario `guest`, contraseña `guest`) |
 
 ---

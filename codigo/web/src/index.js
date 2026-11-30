@@ -1,6 +1,9 @@
 // Kanasta Web: customer store. Every page is rendered on the server (SSR) with data
 // asked to the API Gateway, and sent to the browser as finished HTML.
 const crypto = require("crypto");
+const fs = require("fs");
+const http = require("http");
+const https = require("https");
 const path = require("path");
 const express = require("express");
 const cookieParser = require("cookie-parser");
@@ -8,7 +11,10 @@ const gateway = require("./gateway");
 const format = require("./format");
 
 const app = express();
-const PORT = process.env.PORT || 8080;
+const HTTP_PORT = Number(process.env.HTTP_PORT || 8080);
+const HTTPS_PORT = Number(process.env.HTTPS_PORT || 8443);
+const TLS_CERT = process.env.TLS_CERT || "/certs/server.crt";
+const TLS_KEY = process.env.TLS_KEY || "/certs/server.key";
 
 app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "..", "views"));
@@ -16,12 +22,19 @@ app.use(express.static(path.join(__dirname, "..", "public")));
 app.use(express.urlencoded({ extended: false }));
 app.use(cookieParser());
 
+// Lab 4 (Secure Channel): every browser response announces HTTPS-only.
+app.use((req, res, next) => {
+  res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  next();
+});
+
 // ---------- helpers ----------
 
-const COOKIE = { httpOnly: true, sameSite: "lax", maxAge: 30 * 24 * 3600 * 1000 };
+// Lab 4 (Secure Channel): session cookies never travel over plain HTTP.
+const COOKIE = { httpOnly: true, secure: true, sameSite: "lax", maxAge: 30 * 24 * 3600 * 1000 };
 
 function flash(res, text, type = "ok") {
-  res.cookie("flash", JSON.stringify({ text, type }), { httpOnly: true, sameSite: "lax" });
+  res.cookie("flash", JSON.stringify({ text, type }), { httpOnly: true, secure: true, sameSite: "lax" });
 }
 
 function back(req, fallback = "/") {
@@ -68,7 +81,7 @@ app.use(async (req, res, next) => {
     try {
       res.locals.flash = JSON.parse(req.cookies.flash);
     } catch {}
-    res.clearCookie("flash");
+    res.clearCookie("flash", { secure: true, sameSite: "lax" });
   }
 
   req.token = req.cookies.kanasta_token;
@@ -88,7 +101,7 @@ app.use(async (req, res, next) => {
     try {
       res.locals.user = await gateway.getMe(req.token);
     } catch {
-      res.clearCookie("kanasta_token");
+      res.clearCookie("kanasta_token", { secure: true, sameSite: "lax" });
       req.token = null;
     }
   }
@@ -224,7 +237,7 @@ app.post("/ingresar", async (req, res) => {
 
 app.post("/salir", async (req, res) => {
   if (req.token) await gateway.logout(req.token).catch(() => {});
-  res.clearCookie("kanasta_token");
+  res.clearCookie("kanasta_token", { secure: true, sameSite: "lax" });
   flash(res, "Cerraste tu sesión");
   res.redirect("/");
 });
@@ -248,4 +261,22 @@ app.post("/cuenta/clave", requireLogin, page(async (req, res) => {
 
 app.use((req, res) => res.status(404).render("error", { title: "No encontrado", message: "Esta página no existe." }));
 
-app.listen(PORT, () => console.log(`Kanasta Web listening on port ${PORT}`));
+// Lab 4 (Secure Channel): HTTPS terminates here. Plain HTTP only redirects.
+const tlsOptions = {
+  cert: fs.readFileSync(TLS_CERT),
+  key: fs.readFileSync(TLS_KEY),
+};
+
+https.createServer(tlsOptions, app).listen(HTTPS_PORT, () => {
+  console.log(`Kanasta Web listening on https://localhost:${HTTPS_PORT}`);
+});
+
+http
+  .createServer((req, res) => {
+    const host = (req.headers.host || `localhost:${HTTP_PORT}`).replace(/:\d+$/, "");
+    res.writeHead(301, { Location: `https://${host}:${HTTPS_PORT}${req.url}` });
+    res.end();
+  })
+  .listen(HTTP_PORT, () => {
+    console.log(`Kanasta Web redirecting http://localhost:${HTTP_PORT} to HTTPS`);
+  });

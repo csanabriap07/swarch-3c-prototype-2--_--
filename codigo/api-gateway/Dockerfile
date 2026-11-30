@@ -6,5 +6,5 @@ RUN go build -o /api-gateway .
 
 FROM alpine:3.20
 COPY --from=build /api-gateway /api-gateway
-EXPOSE 8000
+EXPOSE 8443
 CMD ["/api-gateway"]

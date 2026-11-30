@@ -14,40 +14,86 @@ volumes:
   images-data:
 
 services:
+  # ---------- security (Lab 4) ----------
+  # One-shot container: creates a local CA and the server certificate shared by
+  # Kanasta Web and the API Gateway. It only runs when the files do not exist.
+  cert-service:
+    build: ./cert-service
+    volumes:
+      - ./cert-service/out:/certs
+    restart: "no"
+
   # ---------- presentation ----------
   web:
     build: ./web
     environment:
-      GATEWAY_URL: http://api-gateway:8000
+      GATEWAY_URL: https://api-gateway:8443
+      NODE_EXTRA_CA_CERTS: /certs/ca.crt
+      TLS_CERT: /certs/server.crt
+      TLS_KEY: /certs/server.key
+      HTTP_PORT: "8080"
+      HTTPS_PORT: "8443"
       TZ: America/Bogota
     ports:
       - "8080:8080"
+      - "8443:8443"
+    volumes:
+      - ./cert-service/out:/certs:ro
     networks: [frontend]
-    depends_on: [api-gateway]
+    depends_on:
+      cert-service:
+        condition: service_completed_successfully
+      api-gateway:
+        condition: service_started
 
   admin-desktop:
     build: ./admin-desktop
     environment:
-      KANASTA_API: http://api-gateway:8000
+      KANASTA_API: https://api-gateway:8443
+      KANASTA_CA: /certs/ca.crt
       TZ: America/Bogota
     ports:
       - "6080:6080"
+    volumes:
+      - ./cert-service/out:/certs:ro
     networks: [frontend]
-    depends_on: [api-gateway]
+    depends_on:
+      cert-service:
+        condition: service_completed_successfully
+      api-gateway:
+        condition: service_started
 
   # ---------- communication ----------
   api-gateway:
     build: ./api-gateway
     environment:
+      PORT: "8443"
+      TLS_CERT: /certs/server.crt
+      TLS_KEY: /certs/server.key
       CATALOG_URL: http://catalog-service:8001
       ORDERS_URL: http://orders-service:8002
       IMAGES_URL: http://image-provider:8003
       ACCOUNTS_URL: http://accounts-service:8004
       NOTIFICATIONS_URL: http://notifications-service:8005
     ports:
-      - "8000:8000"
+      # Host 9443 because Kanasta Web already publishes 8443 on this machine.
+      - "9443:8443"
+    volumes:
+      - ./cert-service/out:/certs:ro
     networks: [frontend, backend]
-    depends_on: [catalog-service, orders-service, image-provider, accounts-service, notifications-service]
+    depends_on:
+      cert-service:
+        condition: service_completed_successfully
+      catalog-service:
+        condition: service_started
+      orders-service:
+        condition: service_started
+      image-provider:
+        condition: service_started
+      accounts-service:
+        condition: service_started
+      notifications-service:
+        condition: service_started
 
   message-broker:
     image: rabbitmq:3-management
