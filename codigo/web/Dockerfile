@@ -5,5 +5,5 @@ RUN npm install --omit=dev
 COPY src ./src
 COPY views ./views
 COPY public ./public
-EXPOSE 8080
+EXPOSE 8080 8443
 CMD ["npm", "start"]

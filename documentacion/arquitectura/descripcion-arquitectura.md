@@ -43,10 +43,10 @@ Este documento describe las cuatro estructuras arquitectónicas de Kanasta: **co
 
 | # | Tipo | Consumidor → Proveedor | Para qué |
 |---|---|---|---|
-| C1 | HTTP | Navegador → Kanasta Web | Pedir páginas HTML y enviar formularios. |
-| C2 | REST | Kanasta Web, Kanasta Admin → API Gateway | Catálogo, cuentas, tienda y correo. |
-| C3 | GraphQL | Kanasta Web, Kanasta Admin → API Gateway | Carrito y pedidos. |
-| C4 | HTTP | Kanasta Web, Kanasta Admin → API Gateway | Descargar y subir imágenes. |
+| C1 | HTTPS (TLS) | Navegador → Kanasta Web | Pedir páginas HTML y enviar formularios por un canal cifrado. |
+| C2 | REST (HTTPS) | Kanasta Web, Kanasta Admin → API Gateway | Catálogo, cuentas, tienda y correo. El gateway presenta el certificado de la CA local. |
+| C3 | GraphQL (HTTPS) | Kanasta Web, Kanasta Admin → API Gateway | Carrito y pedidos. |
+| C4 | HTTPS (TLS) | Kanasta Web, Kanasta Admin → API Gateway | Descargar y subir imágenes. |
 | C5 | REST | API Gateway → Catalog Service | `/api/catalog/...` |
 | C6 | GraphQL | API Gateway → Orders Service | `/graphql` |
 | C7 | REST | API Gateway → Accounts Service | `/api/accounts/...` (incluye validar la sesión). |
@@ -66,6 +66,7 @@ Este documento describe las cuatro estructuras arquitectónicas de Kanasta: **co
 - **Server-Side Rendering (SSR).** Kanasta Web arma el HTML en el servidor; el navegador solo lo muestra.
 - **Publicar-suscribir / mensajería asíncrona.** Los servicios que producen eventos no conocen al que los consume; el broker los desacopla en el tiempo (si el Notifications Service está apagado, los mensajes esperan en la cola).
 - **Base de datos por servicio.** Cada base de datos tiene un único dueño. Si otro servicio necesita esos datos, los pide por la API (por ejemplo, Orders → Catalog para reservar inventario).
+- **Canal seguro (Secure Channel, Lab 4).** Todo el tráfico que cruza el borde viaja por TLS: navegador → Kanasta Web y front-ends → API Gateway. La identidad del servidor se valida con una CA local generada por `cert-service`; las cookies de sesión llevan `Secure` y `HttpOnly`, y las respuestas anuncian HSTS. El tráfico interno entre el gateway y los servicios queda en la red `backend`, fuera del alcance del patrón.
 - **Persistencia políglota.** Relacional donde los datos son tablas con reglas (catálogo y cuentas) y documentos donde cada registro es un todo (pedidos, configuración y correos).
 
 ---
@@ -81,21 +82,23 @@ Este documento describe las cuatro estructuras arquitectónicas de Kanasta: **co
 | Elemento | Tipo | Descripción |
 |---|---|---|
 | Servidor de la tienda | Dispositivo | Un computador de la tienda (Windows, macOS o Linux) con Docker Engine y Docker Compose. Ahí corren todos los contenedores. |
-| Celular o computador del cliente | Dispositivo | Solo necesita un navegador. Se conecta al puerto **8080** por la red local o por Internet (por ejemplo, con el puerto abierto en el router). |
-| Computador del administrador | Dispositivo | Usa Kanasta Admin desde el navegador (noVNC, puerto **6080**) o instalada con Python, conectada al API Gateway en el puerto **8000**. Puede ser el mismo servidor. |
-| Red `frontend` | Red de Docker | Une a los dos front-ends con el API Gateway. |
+| Celular o computador del cliente | Dispositivo | Solo necesita un navegador. Se conecta a **https://kanasta.local:8443** (o `https://localhost:8443`) y confía en la CA local. El puerto **8080** solo redirige a HTTPS. |
+| Computador del administrador | Dispositivo | Usa Kanasta Admin desde el navegador (noVNC, puerto **6080**) o instalada con Python. En ambos casos llega al API Gateway por **https://api-gateway:8443** (publicado como **9443**) y valida el certificado con la CA local. Puede ser el mismo servidor. |
+| Red `frontend` | Red de Docker | Une a los dos front-ends con el API Gateway. Es el **borde TLS**: el tráfico externo entra cifrado y el gateway lo termina. |
 | Red `backend` | Red de Docker | Une al API Gateway con los servicios, el broker y las bases de datos. |
-| 13 contenedores | Contenedor | Uno por componente: `web`, `admin-desktop`, `api-gateway`, `catalog-service`, `orders-service`, `accounts-service`, `notifications-service`, `image-provider`, `message-broker`, `catalog-db`, `accounts-db`, `orders-db`, `notifications-db`. |
+| 14 contenedores (16 con el balanceador) | Contenedor | Uno por componente: `web`, `admin-desktop`, `api-gateway`, `catalog-service`, `orders-service`, `accounts-service`, `notifications-service`, `image-provider`, `message-broker`, `catalog-db`, `accounts-db`, `orders-db`, `notifications-db` y `cert-service` (one-shot). La variante del Laboratorio 5 reemplaza `catalog-service` por `catalog-service-1/2/3` y anade `catalog-lb`. |
 | 5 volúmenes | Volumen de Docker | `catalog-data`, `accounts-data`, `orders-data`, `notifications-data` e `images-data`. Guardan los datos aunque los contenedores se apaguen o se actualicen. |
+| `cert-service` | Contenedor one-shot | Genera una CA local y el certificado `server.crt`/`server.key` en el volumen `./cert-service/out`. Web y API Gateway montan ese volumen en modo lectura. |
 | Resend | Sistema externo | Servicio en Internet que entrega los correos (HTTPS, puerto 443). |
 
 ### Relaciones y puertos publicados
 
 | Puerto del servidor | Contenedor | Uso |
 |---|---|---|
-| 8080 | `web` | Tienda para los clientes. |
+| 8080 | `web` | Solo redirige (301) a HTTPS; no sirve contenido. |
+| 8443 | `web` | Tienda para los clientes por HTTPS (TLS 1.2/1.3). |
 | 6080 | `admin-desktop` | Kanasta Admin en el navegador (noVNC). |
-| 8000 | `api-gateway` | Entrada de los front-ends (también para Kanasta Admin instalada con Python). |
+| 9443 | `api-gateway` | Entrada de los front-ends por HTTPS (el contenedor escucha en 8443). También para Kanasta Admin instalada con Python. |
 | 15672 | `message-broker` | Consola de RabbitMQ para revisar la cola (opcional). |
 
 Los servicios y las bases de datos **no publican puertos**: solo se alcanzan dentro de la red `backend`.
@@ -107,6 +110,7 @@ Los servicios y las bases de datos **no publican puertos**: solo se alcanzan den
 - **Segmentación de red**: dos redes; el API Gateway es el único puente entre ellas.
 - **Datos en volúmenes** (*externalized state*): los contenedores no guardan estado propio; todo el estado está en volúmenes con nombre.
 - **Despliegue local (on-premise)**: cada tienda tiene su propia copia completa, sin depender de una nube; solo el envío de correos sale a Internet.
+- **Balanceo de carga (Laboratorio 5)**: el catálogo corre como tres réplicas sin estado detrás de un Nginx con `least_conn`; el balanceador reintenta en otra réplica si una falla (`max_fails`/`fail_timeout`).
 
 ---
 

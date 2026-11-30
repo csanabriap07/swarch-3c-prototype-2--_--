@@ -144,7 +144,23 @@ func handler(w http.ResponseWriter, r *http.Request) {
 }
 
 func main() {
-	port := env("PORT", "8000")
-	log.Printf("API Gateway listening on port %s", port)
-	log.Fatal(http.ListenAndServe(":"+port, http.HandlerFunc(handler)))
+	// Lab 4 (Secure Channel): the edge only speaks HTTPS. Certificates are
+	// issued by the local CA in the cert-service container.
+	port := env("PORT", "8443")
+	cert := env("TLS_CERT", "/certs/server.crt")
+	key := env("TLS_KEY", "/certs/server.key")
+
+	server := &http.Server{
+		Addr:    ":" + port,
+		Handler: withSecurityHeaders(http.HandlerFunc(handler)),
+	}
+	log.Printf("API Gateway listening on https port %s", port)
+	log.Fatal(server.ListenAndServeTLS(cert, key))
+}
+
+func withSecurityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+		next.ServeHTTP(w, r)
+	})
 }

@@ -1,0 +1,1 @@
+"""Data access for the Catalog Service (Lab refactor: Option 2)."""
