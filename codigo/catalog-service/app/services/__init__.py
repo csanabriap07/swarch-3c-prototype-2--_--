@@ -1,0 +1,1 @@
+"""Business logic for the Catalog Service (Lab refactor: Option 2)."""
